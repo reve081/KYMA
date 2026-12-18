@@ -4,7 +4,7 @@
 <meta name="claude:search" content="내 음악 파일을 넣어 듣는 개인용 음악 플레이어. 전체 곡, 아티스트별 보기, 플레이리스트, 좋아요, 검색, 반복과 셔플, 영상 속 노래 구간 재생을 지원한다. 차콜과 오프화이트 화면에 인디고 포인트, 차분한 도형 커버와 번호가 있는 곡 목록을 갖춘 현대적인 뮤직 앱 모습.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'self' 'unsafe-inline';style-src 'unsafe-inline';img-src 'self' data: blob:;media-src blob:;connect-src 'self';manifest-src 'self';worker-src 'self';base-uri 'none';form-action 'none'">
-<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png?v=2"><link rel="icon" href="icon-192.png?v=2">
 <meta name="apple-mobile-web-app-title" content="Kyma"><meta name="theme-color" content="#15171C">
 <script>try{if(localStorage.kymaTheme==="light"){document.documentElement.dataset.mode="light";document.querySelector("[name=theme-color]").content="#F5F6F8"}}catch{}</script>
 <style>
@@ -119,6 +119,7 @@ h1{font-size:30px}header{margin-bottom:18px}.acts{margin:20px 0 14px}
 <dialog id="dlg"></dialog>
 <div id="toast" role="status" hidden></div>
 <input type="file" id="file" multiple accept="audio/*,video/*,.mp3,.m4a,.flac,.ogg,.opus,.wav" hidden>
+<input type="file" id="bak" hidden>
 <audio id="au" preload="auto"></audio>
 <script>
 {
@@ -220,10 +221,10 @@ const artists=()=>{const m=new Map(),k=find.trim().toLowerCase();for(const s of 
 const page=()=>{
   if(view.artist!=null)return head(view.artist,1,view.artist===who({})?'':`<button class="ib" data-a="amenu" aria-label="커버 색과 이니셜">${ic('more')}</button>`)+body();
   if(view.tab!=='library')return songs.length?head('전체 곡',0,plusB('add','곡 추가'),`<small>${songs.length}곡</small>`)+`<input id="q" type="search" placeholder="곡, 아티스트 검색" aria-label="검색" value="${esc(find)}"><div class="tabs">${tabB('tab','songs','곡',view.tab==='songs','v')}${tabB('tab','artists','아티스트별',view.tab==='artists','v')}<i></i>${view.tab==='songs'?tabB('sort','new','최신순',sort==='new')+tabB('sort','abc','제목순',sort==='abc'):''}</div><div id="res">${body()}</div>`
-    :head('전체 곡')+`<div class="empty">${cover('','Kyma')}<h2>내 음악을 넣어 보세요</h2><p>음악 파일이나 노래가 담긴 영상 파일을 그대로 넣으면 돼요. 파일은 이 기기에만 저장돼요.</p>${addB}</div>`;
+    :head('전체 곡')+`<div class="empty">${cover('','Kyma')}<h2>내 음악을 넣어 보세요</h2><p>음악 파일이나 노래가 담긴 영상 파일을 그대로 넣으면 돼요. 파일은 이 기기에만 저장돼요.</p>${addB}<p><button class="btn" data-a="restore">백업 파일에서 복원</button></p></div>`;
   if(view.list==='like')return head('좋아요',1)+body();
   if(view.list&&L(view.list)){return head(L(view.list).name,1,`<button class="ib" data-a="pick" aria-label="곡 추가">${ic('plus')}</button><button class="ib" data-a="lmenu" aria-label="플레이리스트 메뉴">${ic('more')}</button>`)+body()}
-  return head('보관함',0,plusB('newlist','새 플레이리스트'))+`<div class="grid">${[{id:'like',name:'좋아요',ids:songs.filter(s=>s.like).map(s=>s.id)},...lists].map(l=>`<button data-a="list" data-id="${l.id}">${listCover(l.ids.map(S).filter(Boolean))}<b class="cut">${esc(l.name)}</b><span class="sub">${l.ids.length}곡</span></button>`).join('')}</div>`};
+  return head('보관함',0,`<button class="ib" data-a="bakmenu" aria-label="백업·복원">${ic('more')}</button>`+plusB('newlist','새 플레이리스트'))+`<div class="grid">${[{id:'like',name:'좋아요',ids:songs.filter(s=>s.like).map(s=>s.id)},...lists].map(l=>`<button data-a="list" data-id="${l.id}">${listCover(l.ids.map(S).filter(Boolean))}<b class="cut">${esc(l.name)}</b><span class="sub">${l.ids.length}곡</span></button>`).join('')}</div>`};
 const bars=()=>{const s=cur(),pp=ic(au.paused?'play':'pause',au.paused),pl=au.paused?'재생':'일시정지';
   $('mini').hidden=!s;$('np').hidden=!s||!view.np;if(!s)return;
   $('mini').innerHTML=`<button class="m" data-a="np">${cover(s.artist,s.title)}<span class="t"><span class="cut" style="display:block;font-weight:600">${esc(s.title)}</span><span class="sub cut" style="display:block">${esc(who(s))}</span></span></button><button class="btn wide" data-a="mode">${MODES[mode]}</button><button class="ib wide" data-a="prev" aria-label="이전 곡">${ic('prev',1)}</button><button class="ib" data-a="pp" aria-label="${pl}">${pp}</button><button class="ib" data-a="next" aria-label="다음 곡">${ic('next',1)}</button>`;
@@ -252,6 +253,31 @@ const addFiles=async fs=>{let n=0,dup=0,at=Date.now();toast('곡을 저장하고
 const del=async s=>{const was=q[pos]===s.id,cid=q[pos];await tx(['songs','blobs'],'readwrite',t=>{t.objectStore('songs').delete(s.id);t.objectStore('blobs').delete(s.id)});
   songs=songs.filter(x=>x!==s);for(const l of lists)if(l.ids.includes(s.id)){l.ids=l.ids.filter(i=>i!==s.id);put('lists',l)}
   q=q.filter(i=>i!==s.id);base=base.filter(i=>i!==s.id);if(was){token++;au.pause();au.removeAttribute('src');pos=q.length?Math.min(pos,q.length-1):-1}else pos=q.indexOf(cid);keep();render()};
+
+/* 백업·복원: [KYMABAK1][머리글 길이 4바이트][JSON 머리글][음악 파일들] */
+let bak;
+const makeBak=async()=>{toast('백업 파일을 만들고 있어요…');const files=[],parts=[];
+  try{for(const s of songs){if(s.url)continue;const b=await tx(['blobs'],'readonly',t=>t.objectStore('blobs').get(s.id));if(b){files.push({id:s.id,size:b.size,type:b.type});parts.push(b)}}}catch{return toast('백업하지 못했어요. 다시 시도해 주세요.')}
+  const j=new TextEncoder().encode(JSON.stringify({songs,lists,art:AR,files})),n=new DataView(new ArrayBuffer(4));n.setUint32(0,j.length);
+  const d=new Date(),p=x=>String(x).padStart(2,'0');bak=new File(['KYMABAK1',n.buffer,j,...parts],`kyma-backup-${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}.kyma`,{type:'application/octet-stream'});
+  $('toast').hidden=true;show(`<h2>백업 파일이 준비됐어요</h2><p class="sub">곡 ${songs.length}개, 플레이리스트 ${lists.length}개 · ${(bak.size/1048576).toFixed(1)}MB</p><p class="sub">아이폰에서는 다음 화면에서 “파일에 저장”을 골라 주세요.</p>${end('저장하기')}`,()=>{saveBak()})};
+const saveBak=async()=>{
+  if(navigator.canShare?.({files:[bak]}))try{await navigator.share({files:[bak]});return}catch(e){if(e.name==='AbortError')return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(bak);a.download=bak.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)};
+const readBak=async f=>{const bad=()=>toast('Kyma 백업 파일이 아니거나 파일이 완전하지 않아요.'),okId=x=>typeof x==='string'&&/^[\w-]{1,64}$/.test(x)&&x!=='like',str=x=>typeof x==='string'?x:'',num=x=>x>0&&isFinite(x)?+x:0;let h,at;
+  try{const b=await f.slice(0,12).arrayBuffer();if(new TextDecoder().decode(b.slice(0,8))!=='KYMABAK1')return bad();const n=new DataView(b).getUint32(8);at=12+n;h=JSON.parse(await f.slice(12,at).text());if(at+h.files.reduce((a,x)=>a+x.size,0)!==f.size)return bad()}catch{return bad()}
+  const pos=new Map();for(const x of h.files){pos.set(x.id,[at,x]);at+=x.size}
+  const ids=new Map();let n=0,dup=0,i=0;
+  try{for(const s of h.songs){toast(`복원하고 있어요… ${++i}/${h.songs.length}`);if(!okId(s.id)||s.url!=null&&!goodUrl(s.url)||s.url==null&&!pos.has(s.id))continue;
+    const ex=songs.find(x=>x.id===s.id||s.file&&x.file===s.file&&x.size===s.size);if(ex){ids.set(s.id,ex.id);dup++;if(s.like&&!ex.like){ex.like=true;await put('songs',ex)}continue}
+    const o={id:s.id,title:str(s.title)||'제목 없음',artist:str(s.artist),at:num(s.at)||Date.now(),like:!!s.like};
+    if(s.url!=null)o.url=s.url;else Object.assign(o,{file:str(s.file),size:num(s.size),from:num(s.from),to:num(s.to),...(num(s.dur)?{dur:num(s.dur)}:{})});
+    let b;if(s.url==null){const[p,x]=pos.get(s.id);b=new Blob([await f.slice(p,p+x.size).arrayBuffer()],{type:str(x.type)})}
+    await tx(['songs','blobs'],'readwrite',t=>{if(b)t.objectStore('blobs').put(b,o.id);t.objectStore('songs').put(o)});songs.push(o);ids.set(s.id,o.id);n++}
+  }catch{render();return toast(`저장 공간이 부족해 ${n}곡까지만 복원했어요.`)}
+  for(const l of h.lists||[]){if(!okId(l.id)||!Array.isArray(l.ids))continue;const m=l.ids.map(x=>ids.get(x)).filter(Boolean),ex=L(l.id);if(ex)ex.ids=[...new Set([...ex.ids,...m])];else lists.push({id:l.id,name:str(l.name)||'플레이리스트',ids:[...new Set(m)]});await put('lists',L(l.id))}
+  for(const[k,a]of Object.entries(h.art||{}))if(/^#[0-9a-f]{6}$/i.test(a?.c))AR[k]={c:a.c,...(str(a.i)?{i:a.i.slice(0,2)}:{})};keepArt();
+  navigator.storage?.persist?.().catch(()=>{});render();toast(`${n}곡을 복원했어요.${dup?` 이미 있는 ${dup}곡은 그대로 뒀어요.`:''}`)};
 const move=(id,d)=>{const l=L(view.list),i=l.ids.indexOf(id),j=i+d;if(j<0||j>=l.ids.length)return;[l.ids[i],l.ids[j]]=[l.ids[j],l.ids[i]];put('lists',l);render()};
 
 const A={
@@ -263,7 +289,9 @@ const A={
   pp:toggle,next:()=>step(1),prev:()=>step(-1),shuf:setShuf,mode:()=>{mode=(mode+1)%4;keep();bars();toast(MODES[mode])},
   like:id=>{const s=S(id);s.like=!s.like;put('songs',s);dlg.close();render()},
   add:()=>show(`<h2>곡 추가</h2>${it('files','',ic('note')+'음악·영상 파일 넣기')}${it('link','',ic('out')+'유튜브·SOOP 링크 저장')}<p class="sub">파일 이름이 “아티스트 - 제목”이면 자동으로 나눠 저장해요.</p><div class="end"><button class="btn" value="x">닫기</button></div>`),
-  files:()=>{dlg.close();$('file').click()},link:()=>edit({url:'',title:'',artist:''}),
+  files:()=>{dlg.close();$('file').click()},
+  bakmenu:()=>show(`<h2>백업·복원</h2>${songs.length?it('bakup','','백업하기'):''}${it('restore','','백업 파일에서 복원하기')}<p class="sub">곡, 플레이리스트, 좋아요, 커버 색을 파일 하나로 저장해요. 복원해도 지금 있는 곡은 지워지지 않아요.</p><div class="end"><button class="btn" value="x">닫기</button></div>`),
+  bakup:()=>{dlg.close();makeBak()},restore:()=>{dlg.close();$('bak').click()},link:()=>edit({url:'',title:'',artist:''}),
   menu:id=>{const s=S(id),l=view.list&&L(view.list)&&!view.np;show(`<h2 class="cut">${esc(s.title)}</h2>${it('like',id,s.like?'좋아요 취소':'좋아요')}${it('addto',id,'플레이리스트에 담기')}${it('edit',id,s.url?'정보 수정':'정보·재생 구간 수정')}${l?it('up',id,'위로 옮기기')+it('dn',id,'아래로 옮기기')+it('out',id,'이 플레이리스트에서 빼기'):''}${it('del',id,'기기에서 삭제','bad')}<div class="end"><button class="btn" value="x">닫기</button></div>`)},
   edit:id=>edit(S(id)),up:id=>{move(id,-1);dlg.close()},dn:id=>{move(id,1);dlg.close()},out:id=>{const l=L(view.list);l.ids=l.ids.filter(i=>i!==id);put('lists',l);dlg.close();render()},
   addto:id=>show(`<h2>어디에 담을까요?</h2>${it('newwith',id,ic('plus')+'새 플레이리스트')}${lists.map(l=>`<button type="button" class="it" data-a="into" data-id="${l.id}" data-s="${id}">${esc(l.name)}</button>`).join('')}<div class="end"><button class="btn" value="x">닫기</button></div>`),
@@ -278,6 +306,7 @@ const A={
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)A[b.dataset.a](b.dataset.id,b.dataset)});
 document.addEventListener('input',e=>{if(e.target.id==='q'){find=e.target.value;$('res').innerHTML=body()}if(e.target.id==='seek'){drag=true;$('t0').textContent=fmt(+e.target.value)}});
 document.addEventListener('change',e=>{if(e.target.id==='seek'){drag=false;seekTo(+e.target.value+(cur()?.from||0))}});
+$('bak').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)readBak(f)};
 $('file').onchange=e=>{const f=[...e.target.files];e.target.value='';if(f.length)addFiles(f)};
 document.addEventListener('keydown',e=>{if(e.code==='Space'&&!e.target.closest('input,button,select,a,dialog')&&cur()){e.preventDefault();toggle()}});
 
